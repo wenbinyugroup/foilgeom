@@ -72,3 +72,5 @@ uv run ruff format .
 - Add validation reports for questionable geometry instead of silently guessing.
 - Keep plotting optional and return Matplotlib `Axes`; do not call `plt.show()`.
 - Add focused tests for geometry invariants and edge cases.
+- Do not over-engineering.
+- Discourage defensive programming; Encourage fail fast.

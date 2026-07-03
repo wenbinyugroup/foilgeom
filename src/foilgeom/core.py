@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 import numpy as np
@@ -12,16 +12,16 @@ SurfaceName = Literal["upper", "lower"]
 PointArray = NDArray[np.float64]
 
 
-def _as_points(points: ArrayLike) -> PointArray:
-    array = np.asarray(points, dtype=float)
+def _as_points(points: ArrayLike, *, label: str) -> PointArray:
+    array = np.array(points, dtype=float, copy=True)
     if array.ndim != 2 or array.shape[1] != 2:
-        msg = "points must be a 2D array with shape (n, 2)"
+        msg = f"{label} must be a 2D array with shape (n, 2)"
         raise ValueError(msg)
     if len(array) < 2:
-        msg = "a surface must contain at least two points"
+        msg = f"{label} must contain at least two points"
         raise ValueError(msg)
     if not np.all(np.isfinite(array)):
-        msg = "points must be finite"
+        msg = f"{label} must be finite"
         raise ValueError(msg)
     return array
 
@@ -34,7 +34,10 @@ class Surface:
     name: SurfaceName
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "points", _as_points(self.points))
+        if self.name not in ("upper", "lower"):
+            msg = "surface name must be 'upper' or 'lower'"
+            raise ValueError(msg)
+        object.__setattr__(self, "points", _as_points(self.points, label="points"))
 
     @property
     def leading_edge(self) -> PointArray:
@@ -43,6 +46,19 @@ class Surface:
     @property
     def trailing_edge(self) -> PointArray:
         return self.points[-1]
+
+    def copy_with(
+        self,
+        *,
+        points: ArrayLike | None = None,
+        name: SurfaceName | None = None,
+    ) -> Surface:
+        """Return a new surface with selected fields replaced."""
+        return replace(
+            self,
+            points=self.points if points is None else points,
+            name=self.name if name is None else name,
+        )
 
 
 @dataclass(frozen=True)
@@ -67,8 +83,15 @@ class Airfoil:
     lower: Surface
     name: str | None = None
     raw_points: ArrayLike | None = None
+    metadata: dict[str, object] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
+        if not isinstance(self.upper, Surface):
+            msg = "upper must be a Surface"
+            raise TypeError(msg)
+        if not isinstance(self.lower, Surface):
+            msg = "lower must be a Surface"
+            raise TypeError(msg)
         if self.upper.name != "upper":
             msg = "upper surface must have name='upper'"
             raise ValueError(msg)
@@ -76,7 +99,12 @@ class Airfoil:
             msg = "lower surface must have name='lower'"
             raise ValueError(msg)
         if self.raw_points is not None:
-            object.__setattr__(self, "raw_points", _as_points(self.raw_points))
+            object.__setattr__(
+                self,
+                "raw_points",
+                _as_points(self.raw_points, label="raw_points"),
+            )
+        object.__setattr__(self, "metadata", dict(self.metadata))
 
     @property
     def leading_edge(self) -> PointArray:
@@ -112,3 +140,7 @@ class Airfoil:
             trailing_edge_lower=self.trailing_edge_lower,
             trailing_edge_gap=self.trailing_edge_gap,
         )
+
+    def copy_with(self, **changes: object) -> Airfoil:
+        """Return a new airfoil with selected fields replaced and validated."""
+        return replace(self, **changes)
