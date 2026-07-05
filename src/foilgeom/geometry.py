@@ -3,13 +3,24 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
 
 import numpy as np
+from scipy.interpolate import CubicSpline
+from scipy.optimize import minimize_scalar
 
-from foilgeom.core import PointArray
+from foilgeom.core import Airfoil, PointArray, Surface
 from foilgeom.exceptions import GeometryError
 
-__all__ = ["SeligTopology", "split_selig_contour"]
+_TE_BLEND_START = 0.9
+_TE_BLEND_EXPONENT = 2
+
+__all__ = [
+    "SeligTopology",
+    "adjust_trailing_edge",
+    "normalize_airfoil",
+    "split_selig_contour",
+]
 
 
 @dataclass(frozen=True)
@@ -25,6 +36,143 @@ class SeligTopology:
     upper_backtracking: float
     lower_backtracking: float
     warnings: tuple[str, ...]
+
+
+def adjust_trailing_edge(
+    airfoil: Airfoil,
+    *,
+    mode: Literal["preserve", "close", "set_gap"] = "preserve",
+    gap: float | None = None,
+) -> Airfoil:
+    """Return an airfoil with the requested trailing-edge gap behavior."""
+    if mode == "preserve":
+        if gap is not None:
+            msg = "gap is only valid when mode='set_gap'"
+            raise ValueError(msg)
+        return airfoil.copy_with()
+    if mode not in ("close", "set_gap"):
+        msg = "mode must be 'preserve', 'close', or 'set_gap'"
+        raise ValueError(msg)
+    if mode == "close" and gap is not None:
+        msg = "gap is only valid when mode='set_gap'"
+        raise ValueError(msg)
+    if mode == "set_gap" and (gap is None or not np.isfinite(gap) or gap < 0.0):
+        msg = "mode='set_gap' requires a finite, non-negative gap"
+        raise ValueError(msg)
+
+    chord = airfoil.trailing_edge - airfoil.leading_edge
+    chord_length = float(np.linalg.norm(chord))
+    if chord_length == 0.0:
+        msg = "trailing edge cannot be adjusted when chord length is zero"
+        raise GeometryError(msg)
+    chord_direction = chord / chord_length
+    normal = np.array([-chord_direction[1], chord_direction[0]])
+    target_gap = 0.0 if mode == "close" else float(gap)
+    target_gap_vector = target_gap * normal
+    current_gap_vector = airfoil.trailing_edge_upper - airfoil.trailing_edge_lower
+    gap_change = target_gap_vector - current_gap_vector
+
+    def shifted(points: PointArray, fraction: float) -> PointArray:
+        xi = ((points - airfoil.leading_edge) @ chord_direction) / chord_length
+        weights = (
+            np.clip((xi - _TE_BLEND_START) / (1.0 - _TE_BLEND_START), 0.0, 1.0)
+            ** _TE_BLEND_EXPONENT
+        )
+        weights[-1] = 1.0
+        return points + fraction * weights[:, np.newaxis] * gap_change
+
+    metadata = {**airfoil.metadata, "te_mode": mode, "te_target_gap": target_gap}
+    return airfoil.copy_with(
+        upper=Surface(shifted(airfoil.upper.points, 0.5), name="upper"),
+        lower=Surface(shifted(airfoil.lower.points, -0.5), name="lower"),
+        metadata=metadata,
+    )
+
+
+def _refine_leading_edge(airfoil: Airfoil) -> tuple[Airfoil, PointArray]:
+    lower_points = airfoil.lower.points
+    if np.array_equal(airfoil.upper.leading_edge, airfoil.lower.leading_edge):
+        lower_points = lower_points[1:]
+    contour = np.vstack((airfoil.upper.points[::-1], lower_points))
+    segment_lengths = np.linalg.norm(np.diff(contour, axis=0), axis=1)
+    if np.any(segment_lengths == 0.0):
+        msg = "airfoil contour contains a zero-length segment near its leading edge"
+        raise GeometryError(msg)
+    arc_length = np.concatenate(([0.0], np.cumsum(segment_lengths)))
+    curve = CubicSpline(arc_length, contour, axis=0)
+    discrete_index = len(airfoil.upper.points) - 1
+    lower_bound = float(arc_length[discrete_index - 1])
+    discrete_parameter = float(arc_length[discrete_index])
+    upper_bound = float(arc_length[discrete_index + 1])
+    trailing_edge = airfoil.trailing_edge
+
+    def negative_distance_squared(parameter: float) -> float:
+        offset = curve(parameter) - trailing_edge
+        return -float(offset @ offset)
+
+    result = minimize_scalar(
+        negative_distance_squared,
+        bounds=(lower_bound, upper_bound),
+        method="bounded",
+        options={"xatol": np.finfo(float).eps * arc_length[-1]},
+    )
+    if not result.success:
+        msg = "continuous leading-edge optimization did not converge"
+        raise GeometryError(msg)
+    candidates = np.array(
+        [lower_bound, discrete_parameter, upper_bound, float(result.x)]
+    )
+    candidate_scores = [negative_distance_squared(value) for value in candidates]
+    leading_parameter = float(candidates[np.argmin(candidate_scores)])
+    leading_edge = np.asarray(curve(leading_parameter), dtype=float)
+
+    upper_tail = contour[arc_length < leading_parameter][::-1]
+    lower_tail = contour[arc_length > leading_parameter]
+    if len(upper_tail) == 0 or len(lower_tail) == 0:
+        msg = "continuous leading edge does not split two usable surface branches"
+        raise GeometryError(msg)
+    upper_points = np.vstack((leading_edge, upper_tail))
+    lower_points = np.vstack((leading_edge, lower_tail))
+    refined = airfoil.copy_with(
+        upper=Surface(upper_points, name="upper"),
+        lower=Surface(lower_points, name="lower"),
+    )
+    return refined, leading_edge
+
+
+def normalize_airfoil(airfoil: Airfoil) -> Airfoil:
+    """Return an airfoil expressed in its unit chord coordinate frame."""
+    if airfoil.chord_length == 0.0:
+        msg = "airfoil cannot be normalized because its chord length is zero"
+        raise GeometryError(msg)
+    refined, continuous_leading_edge = _refine_leading_edge(airfoil)
+    leading_edge = refined.leading_edge
+    chord = refined.trailing_edge - leading_edge
+    chord_length = float(np.linalg.norm(chord))
+    if chord_length == 0.0:
+        msg = "airfoil cannot be normalized because its chord length is zero"
+        raise GeometryError(msg)
+    chord_direction = chord / chord_length
+    normal = np.array([-chord_direction[1], chord_direction[0]])
+
+    def normalized(points: PointArray) -> PointArray:
+        relative = points - leading_edge
+        return (
+            np.column_stack((relative @ chord_direction, relative @ normal))
+            / chord_length
+        )
+
+    metadata = {
+        **airfoil.metadata,
+        "normalized": True,
+        "source_chord_length": chord_length,
+        "continuous_leading_edge": tuple(continuous_leading_edge),
+    }
+    return refined.copy_with(
+        upper=Surface(normalized(refined.upper.points), name="upper"),
+        lower=Surface(normalized(refined.lower.points), name="lower"),
+        metadata=metadata,
+    )
 
 
 def _find_split_index(

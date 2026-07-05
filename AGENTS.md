@@ -51,7 +51,8 @@ Optional dependencies:
 
 - `matplotlib` under the `plot` extra
 
-Development dependencies are managed through `uv` dependency groups.
+Development dependencies are managed through `uv` dependency groups (`dev` for
+tests and linting, `docs` for the documentation build).
 
 ## Commands
 
@@ -64,6 +65,19 @@ uv run pytest
 uv run ruff check .
 uv run ruff format .
 ```
+
+## Documentation
+
+User docs live in `docs/` as a Sphinx site written in MyST Markdown
+(`myst-parser`); the API reference is generated from docstrings with `autodoc`.
+Build the HTML locally with:
+
+```powershell
+uv run --group docs sphinx-build -b html -W docs docs/_build/html
+```
+
+`-W` treats warnings as errors, matching CI. Keep the Markdown sources
+GitHub-renderable, and add new pages to a `{toctree}` in `docs/index.md`.
 
 ## Code Style
 

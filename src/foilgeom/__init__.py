@@ -8,7 +8,8 @@ from foilgeom.exceptions import (
     GeometryError,
     ValidationError,
 )
-from foilgeom.validation import ValidationReport
+from foilgeom.io import read_airfoil
+from foilgeom.validation import ValidationReport, validate_airfoil
 
 __all__ = [
     "Airfoil",
@@ -17,7 +18,9 @@ __all__ = [
     "EdgeData",
     "FoilGeomError",
     "GeometryError",
+    "read_airfoil",
     "Surface",
     "ValidationError",
     "ValidationReport",
+    "validate_airfoil",
 ]

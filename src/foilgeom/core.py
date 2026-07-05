@@ -3,10 +3,16 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from typing import Literal
+from os import PathLike
+from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
+
+if TYPE_CHECKING:
+    from matplotlib.axes import Axes
+
+    from foilgeom.validation import ValidationReport
 
 SurfaceName = Literal["upper", "lower"]
 PointArray = NDArray[np.float64]
@@ -144,3 +150,150 @@ class Airfoil:
     def copy_with(self, **changes: object) -> Airfoil:
         """Return a new airfoil with selected fields replaced and validated."""
         return replace(self, **changes)
+
+    @classmethod
+    def read(
+        cls,
+        path: str | PathLike[str],
+        *,
+        format: Literal["auto", "selig", "lednicer"] = "auto",
+    ) -> Airfoil:
+        """Read an airfoil coordinate file."""
+        from foilgeom.io import read_airfoil
+
+        return read_airfoil(path, format=format)
+
+    def normalize(self) -> Airfoil:
+        """Return this airfoil in its unit chord coordinate frame."""
+        from foilgeom.geometry import normalize_airfoil
+
+        return normalize_airfoil(self)
+
+    def validate(self) -> ValidationReport:
+        """Return a report of geometric errors, warnings, and metrics."""
+        from foilgeom.validation import validate_airfoil
+
+        return validate_airfoil(self)
+
+    def with_te(
+        self,
+        *,
+        mode: Literal["preserve", "close", "set_gap"] = "preserve",
+        gap: float | None = None,
+    ) -> Airfoil:
+        """Return a copy with preserved, closed, or explicitly sized TE gap."""
+        from foilgeom.geometry import adjust_trailing_edge
+
+        return adjust_trailing_edge(self, mode=mode, gap=gap)
+
+    def upper_at(self, xi: ArrayLike) -> PointArray:
+        """Return upper-surface points at normalized chordwise positions."""
+        from foilgeom.interpolation import surface_at
+
+        return surface_at(self.upper, xi)
+
+    def lower_at(self, xi: ArrayLike) -> PointArray:
+        """Return lower-surface points at normalized chordwise positions."""
+        from foilgeom.interpolation import surface_at
+
+        return surface_at(self.lower, xi)
+
+    def camber_at(self, xi: ArrayLike) -> PointArray:
+        """Return equal-chordwise-coordinate surface midpoints."""
+        return 0.5 * (self.upper_at(xi) + self.lower_at(xi))
+
+    def thickness_at(self, xi: ArrayLike) -> float | NDArray[np.float64]:
+        """Return chord-normal upper-to-lower distance."""
+        thickness = self.upper_at(xi)[..., 1] - self.lower_at(xi)[..., 1]
+        if np.ndim(thickness) == 0:
+            return float(thickness)
+        return thickness
+
+    def point_at(self, s: ArrayLike) -> PointArray:
+        """Return contour points at normalized cumulative arc length."""
+        from foilgeom.interpolation import contour_at
+
+        return contour_at(self, s)
+
+    def repanel(
+        self,
+        *,
+        n_upper: int = 100,
+        n_lower: int = 100,
+        spacing: Literal["uniform", "cosine"] | ArrayLike = "cosine",
+    ) -> Airfoil:
+        """Return a copy sampled at new upper and lower chordwise positions."""
+        from foilgeom.interpolation import repanel_airfoil
+
+        return repanel_airfoil(
+            self,
+            n_upper=n_upper,
+            n_lower=n_lower,
+            spacing=spacing,
+        )
+
+    def transform(self, matrix: ArrayLike, offset: ArrayLike) -> Airfoil:
+        """Return a copy transformed by ``P' = A P + b``."""
+        from foilgeom.transform import affine_transform
+
+        return affine_transform(self, matrix, offset)
+
+    def translate(self, offset: ArrayLike) -> Airfoil:
+        """Return a translated copy."""
+        return self.transform(np.eye(2), offset)
+
+    def rotate(
+        self,
+        angle: float,
+        *,
+        degrees: bool = False,
+        origin: Literal["leading_edge", "trailing_edge"] | ArrayLike = "leading_edge",
+    ) -> Airfoil:
+        """Return a copy rotated around a named or explicit origin."""
+        from foilgeom.transform import rotate_airfoil
+
+        return rotate_airfoil(self, angle, degrees=degrees, origin=origin)
+
+    def scale(
+        self,
+        factor: float | ArrayLike,
+        *,
+        origin: Literal["leading_edge", "trailing_edge"] | ArrayLike = "leading_edge",
+    ) -> Airfoil:
+        """Return a uniformly or nonuniformly scaled copy."""
+        from foilgeom.transform import scale_airfoil
+
+        return scale_airfoil(self, factor, origin=origin)
+
+    def mirror(self, *, axis: Literal["chord"] = "chord") -> Airfoil:
+        """Return a chord-mirrored copy with restored surface roles."""
+        from foilgeom.transform import mirror_airfoil
+
+        return mirror_airfoil(self, axis=axis)
+
+    def plot(
+        self,
+        *,
+        ax: Axes | None = None,
+        upper: bool = True,
+        lower: bool = True,
+        chord: bool = False,
+        camber: bool = False,
+        edges: bool = False,
+        equal_aspect: bool = True,
+        **kwargs: object,
+    ) -> Axes:
+        """Draw this airfoil onto a Matplotlib ``Axes`` (requires ``plot`` extra)."""
+        from foilgeom.plotting import plot_airfoil
+
+        return plot_airfoil(
+            self,
+            ax=ax,
+            upper=upper,
+            lower=lower,
+            chord=chord,
+            camber=camber,
+            edges=edges,
+            equal_aspect=equal_aspect,
+            **kwargs,
+        )
