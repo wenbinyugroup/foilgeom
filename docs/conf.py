@@ -7,7 +7,7 @@ the API reference is generated from docstrings with ``autodoc``.
 from __future__ import annotations
 
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from importlib import metadata
 from pathlib import Path
 
@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 project = "FoilGeom"
 author = "Su Tian"
-copyright = f"{datetime.now(tz=timezone.utc):%Y}, {author}"
+copyright = f"{datetime.now(tz=UTC):%Y}, {author}"
 
 try:
     release = metadata.version("foilgeom")
