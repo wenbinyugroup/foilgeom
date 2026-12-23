@@ -21,6 +21,7 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   modes `with_te(mode="preserve" | "close" | "set_gap")`.
 - Surface interpolation with `PchipInterpolator`: `upper_at`, `lower_at`,
   `camber_at`, `thickness_at`, and contour `point_at`.
+- `Airfoil.xi_at_thickness`: aftmost chordwise position with a given thickness.
 - Repaneling with uniform, cosine, and custom spacing.
 - Affine transforms: `transform`, `translate`, `rotate`, `scale`, and chord
   `mirror`.

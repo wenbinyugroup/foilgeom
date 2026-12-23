@@ -17,7 +17,9 @@ raises `ValueError`.
 
 Both formats share a common text layer (`parse_numeric_rows`) that:
 
-- skips blank lines, titles, and unparseable trailing text;
+- skips blank lines and unparseable text;
+- skips the title: the first non-blank line, unless it starts with numbers, so
+  `BOEING 707 .08 SPAN AIRFOIL` does not become a point;
 - strips `#`, `!`, and `//` comments;
 - accepts comma, space, and tab separators;
 - converts Fortran `D`/`d` exponents (e.g. `1.0D-2`);

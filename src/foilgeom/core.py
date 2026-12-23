@@ -209,6 +209,16 @@ class Airfoil:
             return float(thickness)
         return thickness
 
+    def xi_at_thickness(self, thickness: float) -> float:
+        """Return the aftmost chordwise position at least this thick.
+
+        Behind it the airfoil is thinner than ``thickness``. The result is 1.0
+        when the trailing edge itself is thick enough.
+        """
+        from foilgeom.interpolation import xi_at_thickness
+
+        return xi_at_thickness(self, thickness)
+
     def point_at(self, s: ArrayLike) -> PointArray:
         """Return contour points at normalized cumulative arc length."""
         from foilgeom.interpolation import contour_at

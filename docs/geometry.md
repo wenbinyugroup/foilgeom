@@ -89,6 +89,7 @@ af_n.upper_at(xi)      # (n, 2) point(s) on the upper surface
 af_n.lower_at(xi)      # (n, 2) point(s) on the lower surface
 af_n.camber_at(xi)     # (n, 2) midpoints at equal xi
 af_n.thickness_at(xi)  # (n,) chord-normal upper-to-lower distance
+af_n.xi_at_thickness(t)  # aftmost xi where the airfoil is at least t thick
 ```
 
 - A scalar `xi` returns shape `(2,)` (or a float for `thickness_at`); a 1D array
@@ -96,6 +97,9 @@ af_n.thickness_at(xi)  # (n,) chord-normal upper-to-lower distance
 - Definitions: `camber(xi) = (upper(xi) + lower(xi)) / 2` and
   `thickness(xi) = upper_eta(xi) - lower_eta(xi)`. This is the chord-normal
   definition; FoilGeom does not compute camber-normal thickness.
+- `xi_at_thickness(t)` takes a scalar thickness in chord units and searches from
+  the TE forward. It returns `1.0` if the TE is already that thick and raises
+  `GeometryError` if no point of either surface reaches `t`.
 - Surfaces are modeled with a shape-preserving `PchipInterpolator` (`eta(xi)`),
   which avoids the overshoot of a plain cubic spline. Extrapolation is disabled:
   `xi` outside `[0, 1]` raises `ValueError`.

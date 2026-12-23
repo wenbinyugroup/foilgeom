@@ -165,3 +165,13 @@ def test_read_airfoil_rejects_unknown_format(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="auto.*selig.*lednicer"):
         read_airfoil(path, format="unknown")  # type: ignore[arg-type]
+
+
+def test_lednicer_title_numbers_are_not_point_counts() -> None:
+    # Seven numeric rows follow the title, so "4 3" would also match as counts.
+    rows = ["FOIL 4 3", "3 3", "0 0", "0.5 0.1", "1 0", "0 0", "0.5 -0.1", "1 0"]
+
+    airfoil = parse_lednicer_rows(rows)
+
+    assert airfoil.metadata["declared_counts"] == (3, 3)
+    assert_allclose(airfoil.upper.points, [[0.0, 0.0], [0.5, 0.1], [1.0, 0.0]])

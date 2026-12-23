@@ -38,19 +38,37 @@ class ParseMetadata:
     removed_duplicates: int
 
 
-def _numeric_values(line: str) -> list[float]:
+def _tokens(line: str) -> list[str]:
     for marker in ("#", "!", "//"):
         line = line.split(marker, maxsplit=1)[0]
-    values: list[float] = []
-    for token in line.replace(",", " ").split():
-        try:
-            value = float(token.replace("D", "E").replace("d", "e"))
-        except ValueError:
-            continue
-        if not math.isfinite(value):
-            return []
-        values.append(value)
-    return values
+    return line.replace(",", " ").split()
+
+
+def _number(token: str) -> float | None:
+    try:
+        return float(token.replace("D", "E").replace("d", "e"))
+    except ValueError:
+        return None
+
+
+def _data_tokens(lines: Iterable[str]) -> list[list[str]]:
+    """Return the tokens of every line, with the title line emptied.
+
+    Titles often contain numbers ("BOEING 707 .08 SPAN AIRFOIL"), which must not
+    become a coordinate. The first non-blank line is the title unless it starts
+    with numbers, as a coordinate or a point count does. The title keeps its
+    place as an empty entry, so indices still correspond to file lines.
+    """
+    rows = [_tokens(line) for line in lines]
+    first = next((index for index, row in enumerate(rows) if row), None)
+    if first is not None and any(_number(token) is None for token in rows[first][:2]):
+        rows[first] = []
+    return rows
+
+
+def _numeric_values(tokens: list[str]) -> list[float]:
+    values = [value for token in tokens if (value := _number(token)) is not None]
+    return values if all(map(math.isfinite, values)) else []
 
 
 def _point_count(value: float) -> int | None:
@@ -61,8 +79,7 @@ def _point_count(value: float) -> int | None:
 
 
 def _lednicer_from_lines(lines: Iterable[str]) -> tuple[tuple[int, int], PointArray]:
-    materialized = list(lines)
-    values = [_numeric_values(line) for line in materialized]
+    values = [_numeric_values(tokens) for tokens in _data_tokens(lines)]
     candidates: list[tuple[int, int, int]] = []
     for index, row in enumerate(values):
         if len(row) == 2:
@@ -158,21 +175,22 @@ def _as_selig_rows(rows: ArrayLike) -> PointArray:
 
 
 def parse_numeric_rows(lines: Iterable[str]) -> tuple[PointArray, ParseMetadata]:
-    """Return the first two parseable coordinates per line and parse counts."""
+    """Return the first two parseable coordinates per line and parse counts.
+
+    The first non-blank line is skipped as the title unless it starts with
+    numbers.
+    """
     rows: list[tuple[float, float]] = []
     total_lines = 0
     parsed_lines = 0
     removed_duplicates = 0
 
-    for line in lines:
+    for tokens in _data_tokens(lines):
         total_lines += 1
-        for marker in ("#", "!", "//"):
-            line = line.split(marker, maxsplit=1)[0]
         values: list[float] = []
-        for token in line.replace(",", " ").split():
-            try:
-                value = float(token.replace("D", "E").replace("d", "e"))
-            except ValueError:
+        for token in tokens:
+            value = _number(token)
+            if value is None:
                 continue
             if not math.isfinite(value):
                 msg = f"line {total_lines} contains a non-finite coordinate"

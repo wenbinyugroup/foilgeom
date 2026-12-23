@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 from scipy.interpolate import CubicSpline, PchipInterpolator
+from scipy.optimize import brentq
 
 from foilgeom.core import Airfoil, Surface
 from foilgeom.exceptions import GeometryError
@@ -13,7 +14,7 @@ from foilgeom.spacing import spacing_values
 FloatArray = NDArray[np.float64]
 _XI_TOLERANCE = np.sqrt(np.finfo(float).eps)
 
-__all__ = ["contour_at", "repanel_airfoil", "surface_at"]
+__all__ = ["contour_at", "repanel_airfoil", "surface_at", "xi_at_thickness"]
 
 
 def _unit_interval_query(values: ArrayLike, *, label: str) -> FloatArray:
@@ -114,3 +115,31 @@ def surface_at(surface: Surface, xi: ArrayLike) -> FloatArray:
     interpolator = PchipInterpolator(points[:, 0], points[:, 1], extrapolate=False)
     eta = interpolator(query)
     return np.stack((query, eta), axis=-1)
+
+
+def xi_at_thickness(airfoil: Airfoil, thickness: float) -> float:
+    """Return the aftmost chordwise position at least ``thickness`` thick."""
+    if not (np.isfinite(thickness) and thickness >= 0.0):
+        msg = "thickness must be finite and nonnegative"
+        raise ValueError(msg)
+
+    # Stations of either surface bracket the answer: search them from the TE
+    # forward, because the nose passes through the same thickness.
+    stations = np.union1d(
+        _interpolation_points(airfoil.upper)[:, 0],
+        _interpolation_points(airfoil.lower)[:, 0],
+    )
+    thick_enough = np.flatnonzero(airfoil.thickness_at(stations) >= thickness)
+    if len(thick_enough) == 0:
+        msg = f"airfoil does not reach thickness {thickness}"
+        raise GeometryError(msg)
+    index = thick_enough[-1]
+    if index == len(stations) - 1:
+        return 1.0
+    return float(
+        brentq(
+            lambda xi: airfoil.thickness_at(xi) - thickness,
+            stations[index],
+            stations[index + 1],
+        )
+    )

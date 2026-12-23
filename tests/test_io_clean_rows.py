@@ -32,6 +32,23 @@ def test_parse_numeric_rows_ignores_non_data_lines_and_uses_parseable_values() -
     assert metadata.ignored_lines == 2
 
 
+@pytest.mark.parametrize(
+    "title",
+    [
+        "BOEING 707 .08 SPAN AIRFOIL",
+        "BW 05 02 09",
+        "Eiffel 10 (Wright) - 1903 Wright Flyer airfoil",
+        "RAF 6 AIRFOIL, 12%, LE rad. 0.012, TE rad. 0.0092",
+    ],
+)
+def test_parse_numeric_rows_does_not_read_numbers_in_the_title(title: str) -> None:
+    points, metadata = parse_numeric_rows(["", title, "1.0 0.0", "0.5 0.125"])
+
+    assert_allclose(points, [[1.0, 0.0], [0.5, 0.125]])
+    assert metadata.parsed_lines == 2
+    assert metadata.ignored_lines == 2
+
+
 def test_parse_numeric_rows_ignores_columns_after_the_first_two_values() -> None:
     points, _ = parse_numeric_rows(["1.0 0.0 99.0", "0.5 0.125 -99.0"])
 

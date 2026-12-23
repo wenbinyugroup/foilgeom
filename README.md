@@ -93,8 +93,9 @@ Exported from the top-level `foilgeom` package:
 | `ValidationError` | Raised by `raise_for_errors()` |
 
 Key `Airfoil` operations: `read`, `validate`, `normalize`, `with_te`,
-`upper_at`, `lower_at`, `camber_at`, `thickness_at`, `point_at`, `repanel`,
-`transform`, `translate`, `rotate`, `scale`, `mirror`, `plot`.
+`upper_at`, `lower_at`, `camber_at`, `thickness_at`, `xi_at_thickness`,
+`point_at`, `repanel`, `transform`, `translate`, `rotate`, `scale`, `mirror`,
+`plot`.
 
 ## Conventions
 

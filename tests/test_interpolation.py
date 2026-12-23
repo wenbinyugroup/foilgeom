@@ -181,3 +181,32 @@ def test_read_normalize_and_query_real_airfoil_end_to_end(path: Path) -> None:
 def test_surface_query_rejects_non_finite_or_non_vector_input(xi: object) -> None:
     with pytest.raises(ValueError):
         _normalized_airfoil().upper_at(xi)  # type: ignore[arg-type]
+
+
+def test_xi_at_thickness_returns_the_aft_position_with_that_thickness() -> None:
+    airfoil = _normalized_airfoil()
+
+    # The nose passes through the same thickness; the aft position is wanted.
+    xi = airfoil.xi_at_thickness(0.05)
+
+    assert 0.75 < xi < 1.0
+    assert_allclose(airfoil.thickness_at(xi), 0.05)
+    assert np.all(airfoil.thickness_at(np.linspace(xi, 1.0, 50)[1:]) < 0.05)
+
+
+def test_xi_at_thickness_is_the_trailing_edge_when_it_is_thick_enough() -> None:
+    airfoil = _normalized_airfoil()
+
+    assert airfoil.xi_at_thickness(0.0) == 1.0
+    assert airfoil.xi_at_thickness(0.02) == 1.0
+
+
+def test_xi_at_thickness_rejects_a_thickness_the_airfoil_does_not_reach() -> None:
+    with pytest.raises(GeometryError, match="does not reach"):
+        _normalized_airfoil().xi_at_thickness(0.5)
+
+
+@pytest.mark.parametrize("thickness", [-0.1, float("nan"), float("inf")])
+def test_xi_at_thickness_rejects_an_invalid_thickness(thickness: float) -> None:
+    with pytest.raises(ValueError, match="thickness"):
+        _normalized_airfoil().xi_at_thickness(thickness)
