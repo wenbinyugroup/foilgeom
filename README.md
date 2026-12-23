@@ -139,6 +139,12 @@ uv run ruff format .
 Plotting tests skip automatically unless the `plot` extra is installed; run them
 with `uv run --extra plot pytest tests/test_plotting.py`.
 
+### Releasing
+
+Set the version in `pyproject.toml`, move the `[Unreleased]` entries of
+`CHANGELOG.md` under that version, and push a matching tag such as `v0.1.0`. The
+release workflow then tests, builds, and publishes the package to PyPI.
+
 ## Design notes
 
 The implementation keeps four layers separate:
