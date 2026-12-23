@@ -97,3 +97,14 @@ def test_read_airfoil_normalize_end_to_end(path: Path) -> None:
     assert_allclose(normalized.upper.leading_edge, [0.0, 0.0], atol=1e-12)
     assert_allclose(normalized.lower.leading_edge, [0.0, 0.0], atol=1e-12)
     assert_allclose(normalized.trailing_edge, [1.0, 0.0], atol=1e-12)
+
+
+def test_normalize_does_not_repeat_a_leading_edge_that_is_in_the_file() -> None:
+    airfoil = read_airfoil(FIXTURES / "selig" / "rae101.dat")
+
+    # Rounding decides on which side of the file's point the optimizer ends, and
+    # differs between machines. Many rotations cover both sides on any of them.
+    for angle in range(0, 360, 5):
+        normalized = airfoil.rotate(angle, degrees=True).normalize()
+        assert len(normalized.upper.points) == len(airfoil.upper.points)
+        assert len(normalized.lower.points) == len(airfoil.lower.points)

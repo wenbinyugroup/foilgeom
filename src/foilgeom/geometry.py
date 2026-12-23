@@ -126,8 +126,11 @@ def _refine_leading_edge(airfoil: Airfoil) -> tuple[Airfoil, PointArray]:
     leading_parameter = float(candidates[np.argmin(candidate_scores)])
     leading_edge = np.asarray(curve(leading_parameter), dtype=float)
 
-    upper_tail = contour[arc_length < leading_parameter][::-1]
-    lower_tail = contour[arc_length > leading_parameter]
+    # A maximum is located to about sqrt(eps). A sample within that distance is the
+    # leading edge itself; keeping it would add a segment of nearly zero length.
+    tolerance = np.sqrt(np.finfo(float).eps) * arc_length[-1]
+    upper_tail = contour[arc_length < leading_parameter - tolerance][::-1]
+    lower_tail = contour[arc_length > leading_parameter + tolerance]
     if len(upper_tail) == 0 or len(lower_tail) == 0:
         msg = "continuous leading edge does not split two usable surface branches"
         raise GeometryError(msg)
