@@ -47,10 +47,12 @@ class Surface:
 
     @property
     def leading_edge(self) -> PointArray:
+        """First point of the surface."""
         return self.points[0]
 
     @property
     def trailing_edge(self) -> PointArray:
+        """Last point of the surface."""
         return self.points[-1]
 
     def copy_with(
@@ -114,31 +116,38 @@ class Airfoil:
 
     @property
     def leading_edge(self) -> PointArray:
+        """Leading-edge point, shared by both surfaces."""
         return 0.5 * (self.upper.leading_edge + self.lower.leading_edge)
 
     @property
     def trailing_edge_upper(self) -> PointArray:
+        """Trailing-edge point of the upper surface."""
         return self.upper.trailing_edge
 
     @property
     def trailing_edge_lower(self) -> PointArray:
+        """Trailing-edge point of the lower surface."""
         return self.lower.trailing_edge
 
     @property
     def trailing_edge(self) -> PointArray:
+        """Midpoint of the upper and lower trailing edge."""
         return 0.5 * (self.trailing_edge_upper + self.trailing_edge_lower)
 
     @property
     def trailing_edge_gap(self) -> float:
+        """Distance between the upper and lower trailing edge."""
         gap = self.trailing_edge_upper - self.trailing_edge_lower
         return float(np.linalg.norm(gap))
 
     @property
     def chord_length(self) -> float:
+        """Distance from the leading edge to the trailing-edge midpoint."""
         return float(np.linalg.norm(self.trailing_edge - self.leading_edge))
 
     @property
     def edges(self) -> EdgeData:
+        """All edge points and the trailing-edge gap in one object."""
         return EdgeData(
             leading_edge=self.leading_edge,
             trailing_edge=self.trailing_edge,

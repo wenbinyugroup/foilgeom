@@ -27,10 +27,21 @@ version = release
 extensions = [
     "myst_parser",
     "sphinx.ext.autodoc",
+    "sphinx.ext.doctest",
     "sphinx.ext.napoleon",
     "sphinx.ext.intersphinx",
     "sphinx.ext.viewcode",
+    "matplotlib.sphinxext.plot_directive",
 ]
+
+# The examples read these files by name, and every build runs them.
+AIRFOILS = Path(__file__).resolve().parents[1] / "tests/fixtures/airfoil/selig"
+doctest_global_setup = f"import os; os.chdir({str(AIRFOILS)!r})"
+plot_working_directory = str(AIRFOILS)
+plot_formats = ["svg"]
+plot_html_show_formats = False
+plot_html_show_source_link = False
+plot_rcparams = {"figure.figsize": (7, 2.6), "figure.constrained_layout.use": True}
 
 source_suffix = {
     ".md": "markdown",
@@ -50,8 +61,6 @@ autodoc_default_options = {
     "undoc-members": False,
     "show-inheritance": True,
 }
-# Matplotlib is an optional dependency; do not require it to build the API docs.
-autodoc_mock_imports = ["matplotlib"]
 
 intersphinx_mapping = {
     "python": ("https://docs.python.org/3", None),

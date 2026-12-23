@@ -11,12 +11,9 @@ generation.
 
 ## Install
 
-This repository uses [`uv`](https://docs.astral.sh/uv/) for package management.
-
-```powershell
-uv sync                 # core install (NumPy + SciPy only)
-uv sync --extra plot    # add optional Matplotlib plotting
-uv sync --group dev     # add pytest + ruff for development
+```console
+pip install foilgeom            # core install (NumPy + SciPy only)
+pip install "foilgeom[plot]"    # add optional Matplotlib plotting
 ```
 
 The core runtime depends only on NumPy and SciPy. Matplotlib is required only
@@ -57,22 +54,15 @@ shape `(n, 2)` (or `(n,)` for `thickness_at`).
 
 ## Documentation
 
-- [docs/geometry.md](docs/geometry.md) — coordinate definitions, normalization,
-  camber/thickness, trailing-edge modes, transforms, and validation.
-- [docs/formats.md](docs/formats.md) — Selig, Lednicer, automatic detection, and
-  the tolerant text parsing rules.
-- [docs/examples.md](docs/examples.md) — worked repanel and plotting examples.
-- [CHANGELOG.md](CHANGELOG.md) — release history and version plan.
+The user documentation is at <https://wenbinyugroup.github.io/foilgeom>:
 
-The documentation is a [Sphinx](https://www.sphinx-doc.org/) site written in
-[MyST](https://myst-parser.readthedocs.io/) Markdown, with an API reference
-generated from docstrings. Build the HTML locally with:
-
-```powershell
-uv run --group docs sphinx-build -b html docs docs/_build/html
-```
-
-The Markdown sources under `docs/` also render directly on GitHub.
+- [Getting started](https://wenbinyugroup.github.io/foilgeom/getting_started.html)
+- [File formats](https://wenbinyugroup.github.io/foilgeom/formats.html)
+- [Geometry](https://wenbinyugroup.github.io/foilgeom/geometry.html): definitions
+  of normalization, thickness, trailing-edge modes, and validation
+- [Examples](https://wenbinyugroup.github.io/foilgeom/examples.html)
+- [API reference](https://wenbinyugroup.github.io/foilgeom/api.html)
+- [Changelog](https://wenbinyugroup.github.io/foilgeom/changelog.html)
 
 ## Public API
 
@@ -106,8 +96,8 @@ Surfaces are always stored leading edge to trailing edge:
 
 Both surfaces share the same leading-edge point. Keeping this convention
 everywhere makes interpolation, camber, plotting, and later structure modeling
-easier to reason about. See [docs/geometry.md](docs/geometry.md) for the full
-coordinate definitions.
+easier to reason about. See [Geometry](https://wenbinyugroup.github.io/foilgeom/geometry.html) for the
+full coordinate definitions.
 
 ## Scope
 
@@ -129,6 +119,8 @@ camber-normal thickness, or CAD/mesh generation.
 
 ## Development
 
+This repository uses [`uv`](https://docs.astral.sh/uv/) for package management.
+
 ```powershell
 uv sync --group dev
 uv run pytest
@@ -138,6 +130,14 @@ uv run ruff format .
 
 Plotting tests skip automatically unless the `plot` extra is installed; run them
 with `uv run --extra plot pytest tests/test_plotting.py`.
+
+The documentation is written in MyST Markdown under `docs/`. CI runs its examples
+and publishes it to GitHub Pages from `main`. Build it locally with:
+
+```powershell
+uv run --group docs sphinx-build -b html -W docs docs/_build/html
+uv run --group docs sphinx-build -b doctest docs docs/_build/doctest
+```
 
 ### Releasing
 

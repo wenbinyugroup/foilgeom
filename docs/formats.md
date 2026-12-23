@@ -92,4 +92,4 @@ foil = Airfoil.read("airfoil.dat")
 foil.validate().raise_for_errors()
 ```
 
-See [geometry.md](geometry.md) for what validation checks.
+See [Geometry](geometry.md) for what validation checks.

@@ -19,7 +19,9 @@ plot = [
 ]
 
 [project.urls]
+Documentation = "https://wenbinyugroup.github.io/foilgeom"
 Repository = "https://github.com/wenbinyugroup/foilgeom"
+Changelog = "https://wenbinyugroup.github.io/foilgeom/changelog.html"
 
 [dependency-groups]
 dev = [
@@ -30,6 +32,7 @@ docs = [
     "sphinx>=8.0",
     "myst-parser>=4.0",
     "furo>=2024.8",
+    "matplotlib>=3.11.0",
 ]
 
 [build-system]

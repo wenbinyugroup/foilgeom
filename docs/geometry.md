@@ -2,7 +2,7 @@
 
 This document defines the coordinate conventions and the geometry operations
 that FoilGeom guarantees. For file formats and parsing, see
-[formats.md](formats.md); for worked examples, see [examples.md](examples.md).
+[File formats](formats.md); for worked examples, see [Examples](examples.md).
 
 ## Surface convention
 
